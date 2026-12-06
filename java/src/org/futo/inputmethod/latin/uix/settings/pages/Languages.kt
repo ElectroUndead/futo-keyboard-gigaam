@@ -33,7 +33,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -55,6 +58,7 @@ import org.futo.inputmethod.latin.Subtypes
 import org.futo.inputmethod.latin.SubtypesSetting
 import org.futo.inputmethod.latin.uix.FileKind
 import org.futo.inputmethod.latin.uix.ResourceHelper
+import org.futo.inputmethod.latin.uix.USE_GIGAAM_FOR_RUSSIAN
 import org.futo.inputmethod.latin.uix.getSetting
 import org.futo.inputmethod.latin.uix.icon
 import org.futo.inputmethod.latin.uix.kindTitle
@@ -65,6 +69,7 @@ import org.futo.inputmethod.latin.uix.settings.ScreenTitle
 import org.futo.inputmethod.latin.uix.settings.Tip
 import org.futo.inputmethod.latin.uix.settings.UserSettingsMenu
 import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.openModelImporter
+import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.russianVariantTitle
 import org.futo.inputmethod.latin.uix.settings.useDataStore
 import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.settings.userSettingNavigationItem
@@ -74,8 +79,13 @@ import org.futo.inputmethod.latin.uix.theme.presets.DynamicDarkTheme
 import org.futo.inputmethod.latin.uix.urlEncode
 import org.futo.inputmethod.latin.utils.Dictionaries
 import org.futo.inputmethod.latin.utils.SubtypeLocaleUtils
+import org.futo.inputmethod.latin.xlm.MODEL_OPTION_KEY
 import org.futo.inputmethod.latin.xlm.ModelPaths
+import org.futo.inputmethod.latin.xlm.RussianTransformerDownloadState
+import org.futo.inputmethod.latin.xlm.RussianTransformerStore
 import org.futo.inputmethod.updates.openURI
+import org.futo.voiceinput.shared.gigaam.GigaAmModelState
+import org.futo.voiceinput.shared.gigaam.GigaAmModelStore
 import java.util.Locale
 
 private val InputMethodSubtype.layoutSetName
@@ -407,6 +417,15 @@ fun ConfirmResourceActionDialog(
                         ""
                     }
                 )
+            } else if (hasBuiltInFallback && resourceKind == FileKind.Dictionary) {
+                val builtinName = Dictionaries.getBuiltInDictionarySummary(LocalContext.current, locale)
+                    ?: stringResource(R.string.language_settings_resource_builtin_dictionary_name)
+                Text(
+                    text = stringResource(
+                        R.string.language_settings_resource_dictionary_builtin_active,
+                        builtinName
+                    )
+                )
             } else {
                 Text(
                     text = when (resourceKind) {
@@ -576,6 +595,12 @@ fun LanguagesScreen(navController: NavHostController = rememberNavController()) 
     }
 
     val multilingualBucket = useDataStore(MultilingualBucketSetting)
+    val useGigaAmForRussian = useDataStoreValue(USE_GIGAAM_FOR_RUSSIAN)
+    LaunchedEffect(Unit) { GigaAmModelStore.refreshState(context) }
+    val gigaAmState by GigaAmModelStore.state.collectAsState()
+    val modelOptions = useDataStoreValue(MODEL_OPTION_KEY)
+    val ruLmState by RussianTransformerStore.state.collectAsState()
+    val ruLmFilesRevision by RussianTransformerStore.filesRevision.collectAsState()
 
     val inputMethodKeys = remember(inputMethodList) { inputMethodList.keys.toList().sorted() }
 
@@ -654,16 +679,33 @@ fun LanguagesScreen(navController: NavHostController = rememberNavController()) 
 
             val name = Subtypes.getName(subtypes.first())
 
-            val voiceInputModelName = ResourceHelper.tryFindingVoiceInputModelForLocale(
-                context,
-                locale
-            )?.name?.let { stringResource(it) }
+            val customVoiceFile = remember(locale) {
+                runBlocking { ResourceHelper.findFileForKind(context, locale, FileKind.VoiceInput) }
+            }
+            val voiceInputModelName = if (locale.language == "ru" && useGigaAmForRussian && customVoiceFile == null) {
+                if (gigaAmState is GigaAmModelState.Ready || GigaAmModelStore.isModelDownloaded(context)) {
+                    stringResource(R.string.gigaam_lang_status_ready)
+                } else {
+                    stringResource(R.string.gigaam_lang_status_not_downloaded)
+                }
+            } else {
+                ResourceHelper.tryFindingVoiceInputModelForLocale(
+                    context,
+                    locale
+                )?.name?.let { stringResource(it) }
+            }
             val dictionaryName = runBlocking {
-                ResourceHelper.findKeyForLocaleAndKind(
+                ResourceHelper.findFileForKind(
                     context,
                     locale,
                     FileKind.Dictionary
-                )
+                )?.let {
+                    ResourceHelper.findKeyForLocaleAndKind(
+                        context,
+                        locale,
+                        FileKind.Dictionary
+                    )
+                }
             }?.let {
                 runBlocking {
                     context.getSetting(
@@ -673,18 +715,41 @@ fun LanguagesScreen(navController: NavHostController = rememberNavController()) 
                 } + " " + resources.getString(
                     R.string.language_settings_resource_imported_indicator
                 )
-             } ?: if (Dictionaries.getDictionaryIfExists(context, locale, Dictionaries.DictionaryKind.Any) != null) {
-                resources.getString(R.string.language_settings_resource_builtin_dictionary_name)
+             } ?: Dictionaries.getBuiltInDictionarySummary(context, locale)
+
+            val activeRuVariant = if (locale.language == "ru") {
+                remember(modelOptions, ruLmFilesRevision) {
+                    RussianTransformerStore.getActiveVariant(context, modelOptions)
+                }
             } else {
                 null
             }
-
-            val transformerName =
+            val loadedTransformerName = remember(locale.language, modelOptions, ruLmFilesRevision) {
                 runBlocking { ModelPaths.getModelOptions(context) }.get(locale.language)?.let {
-                    it.loadDetails()?.let {
-                        it.name + if (it.isUnsupported()) (" " + resources.getString(R.string.language_settings_resource_unsupported_indicator)) else ""
+                    it.loadDetails()?.let { details ->
+                        details.name + if (details.isUnsupported()) (" " + resources.getString(R.string.language_settings_resource_unsupported_indicator)) else ""
                     }
                 }
+            }
+            val transformerName = if (locale.language == "ru") {
+                when (val dlState = ruLmState) {
+                    is RussianTransformerDownloadState.Downloading -> stringResource(
+                        R.string.ru_lm_lang_status_downloading,
+                        dlState.variant.id,
+                        dlState.progressPercent
+                    )
+                    is RussianTransformerDownloadState.Validating -> stringResource(
+                        R.string.ru_lm_lang_status_validating
+                    )
+                    else -> when {
+                        activeRuVariant != null -> russianVariantTitle(activeRuVariant)
+                        loadedTransformerName != null -> loadedTransformerName
+                        else -> stringResource(R.string.ru_lm_lang_status_not_downloaded)
+                    }
+                }
+            } else {
+                loadedTransformerName
+            }
 
             val options = LanguageOptions(
                 voiceInputModel = voiceInputModelName,
@@ -722,8 +787,12 @@ fun LanguagesScreen(navController: NavHostController = rememberNavController()) 
                     }
                 },
                 onConfigurableSelected = { kind ->
-                    if (kind == FileKind.Transformer && transformerName != null) {
+                    if (kind == FileKind.Transformer && locale.language == "ru") {
+                        navController.navigate("ruTransformerModel")
+                    } else if (kind == FileKind.Transformer && transformerName != null) {
                         navController.navigate("models")
+                    } else if (kind == FileKind.VoiceInput && locale.language == "ru" && useGigaAmForRussian && customVoiceFile == null) {
+                        navController.navigate("voiceInput")
                     } else {
                         deleteDialogInfo.value = DeleteInfo(locale, kind)
                     }

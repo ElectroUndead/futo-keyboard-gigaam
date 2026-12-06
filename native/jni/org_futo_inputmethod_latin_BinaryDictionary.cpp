@@ -26,6 +26,7 @@
 #include "dictionary/property/ngram_context.h"
 #include "dictionary/property/word_property.h"
 #include "dictionary/structure/dictionary_structure_with_buffer_policy_factory.h"
+#include "dictionary/utils/binary_dictionary_shortcut_iterator.h"
 #include "jni.h"
 #include "jni_common.h"
 #include "suggest/core/dictionary/dictionary.h"
@@ -381,6 +382,40 @@ static void latinime_BinaryDictionary_getWordProperty(JNIEnv *env, jclass clazz,
     JniDataUtils::outputWordProperty(env, wordProperty, outCodePoints, outFlags, outProbabilityInfo,
             outNgramPrevWordsArray, outNgramPrevWordIsBeginningOfSentenceArray,
             outNgramTargets, outNgramProbabilityInfo, outShortcutTargets, outShortcutProbabilities);
+}
+
+static void latinime_BinaryDictionary_getShortcutTargets(JNIEnv *env, jclass clazz,
+        jlong dict, jintArray word, jobject outShortcutTargets) {
+    Dictionary *dictionary = reinterpret_cast<Dictionary *>(dict);
+    if (!dictionary || !word || !outShortcutTargets) return;
+    const jsize wordLength = env->GetArrayLength(word);
+    if (wordLength <= 0 || wordLength > MAX_WORD_LENGTH) return;
+    int wordCodePoints[MAX_WORD_LENGTH];
+    env->GetIntArrayRegion(word, 0, wordLength, wordCodePoints);
+    const DictionaryStructureWithBufferPolicy *const structurePolicy =
+            dictionary->getDictionaryStructurePolicy();
+    if (!structurePolicy) return;
+    const int wordId = structurePolicy->getWordId(
+            CodePointArrayView(wordCodePoints, wordLength), true /* forceLowerCaseSearch */);
+    if (wordId == NOT_A_WORD_ID) return;
+    BinaryDictionaryShortcutIterator shortcutIt = structurePolicy->getShortcutIterator(wordId);
+    if (!shortcutIt.hasNextShortcutTarget()) return;
+    jclass arrayListClass = env->FindClass("java/util/ArrayList");
+    jmethodID addMethodId = env->GetMethodID(arrayListClass, "add", "(Ljava/lang/Object;)Z");
+    int shortcutTarget[MAX_WORD_LENGTH];
+    while (shortcutIt.hasNextShortcutTarget()) {
+        int shortcutTargetLength = 0;
+        bool isWhitelist = false;
+        shortcutIt.nextShortcutTarget(MAX_WORD_LENGTH, shortcutTarget,
+                &shortcutTargetLength, &isWhitelist);
+        if (shortcutTargetLength > 0) {
+            jintArray targetArray = env->NewIntArray(shortcutTargetLength);
+            env->SetIntArrayRegion(targetArray, 0, shortcutTargetLength, shortcutTarget);
+            env->CallBooleanMethod(outShortcutTargets, addMethodId, targetArray);
+            env->DeleteLocalRef(targetArray);
+        }
+    }
+    env->DeleteLocalRef(arrayListClass);
 }
 
 static bool latinime_BinaryDictionary_addUnigramEntry(JNIEnv *env, jclass clazz, jlong dict,
@@ -781,6 +816,11 @@ static const JNINativeMethod sMethods[] = {
         const_cast<char *>("getITrieHandleNative"),
         const_cast<char *>("(JLjava/lang/String;Z)J"),
         reinterpret_cast<void *>(latinime_BinaryDictionary_getITrieHandleNative)
+    },
+    {
+        const_cast<char *>("getShortcutTargetsNative"),
+        const_cast<char *>("(J[ILjava/util/ArrayList;)V"),
+        reinterpret_cast<void *>(latinime_BinaryDictionary_getShortcutTargets)
     }
 };
 

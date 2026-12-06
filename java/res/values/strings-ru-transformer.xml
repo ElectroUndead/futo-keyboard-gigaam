@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ru_lm_screen_title">Russian Transformer Model</string>
+    <string name="ru_lm_screen_subtitle">Choose a neural language model for Russian next-word prediction and suggestion rescoring (offline).</string>
+    <string name="ru_lm_disabled_warning">Transformer LM is currently disabled in Predictive Text settings. Enable it so suggestions from this model are used.</string>
+    <string name="ru_lm_btn_enable_transformer">Enable Transformer LM</string>
+
+    <string name="ru_lm_active_status">Active model: %1$s</string>
+    <string name="ru_lm_active_custom">Active custom model: %1$s</string>
+    <string name="ru_lm_no_active_model">No Russian Transformer model is active yet. Download one of the variants below.</string>
+
+    <string name="ru_lm_variant_q8_title">Best quality (Q8_0)</string>
+    <string name="ru_lm_variant_q8_desc">ru_keyboard_Q8_0.gguf (~38 MB) — near-lossless quantization, recommended for modern phones.</string>
+    <string name="ru_lm_variant_q6_title">Optimal balance (Q6_K)</string>
+    <string name="ru_lm_variant_q6_desc">ru_keyboard_Q6_K.gguf (~30 MB) — balanced size and accuracy, same quantization as the English model.</string>
+
+    <string name="ru_lm_status_active">Active for Russian</string>
+    <string name="ru_lm_status_downloaded">Downloaded (ready to switch)</string>
+    <string name="ru_lm_status_not_downloaded">Not downloaded</string>
+    <string name="ru_lm_status_downloading">Downloading: %1$d%% (%2$s / %3$s)</string>
+    <string name="ru_lm_status_validating">Importing and activating model…</string>
+    <string name="ru_lm_status_error">Error: %1$s</string>
+
+    <string name="ru_lm_btn_download">Download (~%1$d MB)</string>
+    <string name="ru_lm_btn_activate">Use for Russian</string>
+    <string name="ru_lm_btn_cancel">Cancel</string>
+    <string name="ru_lm_btn_retry">Retry</string>
+    <string name="ru_lm_btn_delete">Delete</string>
+    <string name="ru_lm_btn_disable_custom">Disable custom model</string>
+
+    <string name="ru_lm_other_actions">Other options</string>
+    <string name="ru_lm_import_from_file">Import GGUF from file</string>
+    <string name="ru_lm_all_models">All Transformer models</string>
+
+    <string name="ru_lm_lang_status_not_downloaded">Not downloaded (tap to choose)</string>
+    <string name="ru_lm_lang_status_downloading">Downloading %1$s: %2$d%%</string>
+    <string name="ru_lm_lang_status_validating">Importing model…</string>
+    <string name="ru_lm_model_list_subtitle_none">Download Q8_0 (~38 MB) or Q6_K (~30 MB)</string>
+
+    <string name="ru_lm_error_network">Download failed. Check internet connection.</string>
+    <string name="ru_lm_error_storage">Cannot create model directory.</string>
+    <string name="ru_lm_error_invalid_gguf">Downloaded file is not a valid GGUF file.</string>
+    <string name="ru_lm_error_metadata">Failed to read GGUF model metadata.</string>
+    <string name="ru_lm_error_unsupported">Model metadata is incompatible with this version.</string>
+    <string name="ru_lm_error_file_missing">Model file was not found on device.</string>
+</resources>

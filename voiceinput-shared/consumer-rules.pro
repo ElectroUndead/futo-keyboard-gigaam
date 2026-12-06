@@ -1,1 +1,3 @@
 -keep class org.futo.voiceinput.shared.ggml.WhisperGGML
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-dontwarn com.k2fsa.sherpa.onnx.**

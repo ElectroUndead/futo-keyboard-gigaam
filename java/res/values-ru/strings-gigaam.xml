@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gigaam_section_title">GigaAM v4 (русский офлайн)</string>
+    <string name="gigaam_use_for_russian_title">Использовать GigaAM v4 для русского</string>
+    <string name="gigaam_use_for_russian_subtitle">Точное офлайн-распознавание русской речи через sherpa-onnx</string>
+    <string name="gigaam_use_for_english_title">Использовать GigaAM v4 для английского</string>
+    <string name="gigaam_use_for_english_subtitle">Использовать двуязычную GigaAM v4 вместо встроенного Whisper</string>
+    <string name="gigaam_voice_commands_title">Голосовые команды</string>
+    <string name="gigaam_voice_commands_subtitle">Фразы «новая строка» и «абзац» переносят строку</string>
+    <string name="gigaam_model_card_title">Модель GigaAM v4 (~247 МБ)</string>
+    <string name="gigaam_model_status_not_downloaded">Не загружена — требуется для офлайн-диктовки на русском</string>
+    <string name="gigaam_model_status_downloading">Загрузка: %1$d%% (%2$s / %3$s)</string>
+    <string name="gigaam_model_status_loading">Загрузка модели в память…</string>
+    <string name="gigaam_model_status_ready">Загружена и готова к офлайн-работе</string>
+    <string name="gigaam_model_status_error">Ошибка загрузки: %1$s</string>
+    <string name="gigaam_btn_download">Скачать (~247 МБ)</string>
+    <string name="gigaam_btn_cancel">Отмена</string>
+    <string name="gigaam_btn_retry">Повторить</string>
+    <string name="gigaam_btn_delete">Удалить модель</string>
+    <string name="gigaam_btn_settings">Настройки</string>
+    <string name="gigaam_action_need_download">Скачайте модель GigaAM v4 (~247 МБ) для офлайн-ввода на русском</string>
+    <string name="gigaam_lang_status_ready">GigaAM v4 (офлайн, готова)</string>
+    <string name="gigaam_lang_status_not_downloaded">GigaAM v4 (требуется загрузка)</string>
+    <string name="typing_settings_use_ios_emoji">Эмодзи в стиле iOS</string>
+    <string name="typing_settings_use_ios_emoji_subtitle">Использовать шрифт Apple Color Emoji на панели эмодзи и в подсказках</string>
+    <string name="language_settings_builtin_extended_ru">Встроенный расширенный (1 541 848 слов + 11 802 эмодзи)</string>
+    <string name="language_settings_builtin_extended_en">Встроенный расширенный (279 960 слов + 8 633 эмодзи)</string>
+    <string name="language_settings_builtin_extended_uk">Встроенный расширенный (1 347 649 слов + 11 977 эмодзи)</string>
+    <string name="language_settings_resource_dictionary_builtin_active">Активный словарь: %1$s — уже активен и работает.\n\nИмпорт своего .dict-файла нужен только если хотите заменить его своим (также можно найти другие словари онлайн).</string>
+</resources>

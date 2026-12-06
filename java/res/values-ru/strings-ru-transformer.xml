@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ru_lm_screen_title">Русская модель трансформера</string>
+    <string name="ru_lm_screen_subtitle">Выберите нейросетевую языковую модель для предсказания следующего слова и ранжирования подсказок на русском (офлайн).</string>
+    <string name="ru_lm_disabled_warning">Трансформер LM сейчас отключён в настройках ввода текста. Включите его, чтобы подсказки модели работали.</string>
+    <string name="ru_lm_btn_enable_transformer">Включить Трансформер LM</string>
+
+    <string name="ru_lm_active_status">Активна для русского: %1$s</string>
+    <string name="ru_lm_active_custom">Активна импортированная модель: %1$s</string>
+    <string name="ru_lm_no_active_model">Модель трансформера для русского не выбрана. Скачайте один из вариантов ниже.</string>
+
+    <string name="ru_lm_variant_q8_title">Лучшее качество (Q8_0)</string>
+    <string name="ru_lm_variant_q8_desc">ru_keyboard_Q8_0.gguf (~38 МБ) — почти без потерь качества, рекомендуется для современных телефонов.</string>
+    <string name="ru_lm_variant_q6_title">Оптимальный баланс (Q6_K)</string>
+    <string name="ru_lm_variant_q6_desc">ru_keyboard_Q6_K.gguf (~30 МБ) — оптимальный баланс размера и точности, как в английской модели.</string>
+
+    <string name="ru_lm_status_active">Активна для русского</string>
+    <string name="ru_lm_status_downloaded">Скачана (можно переключить)</string>
+    <string name="ru_lm_status_not_downloaded">Не скачана</string>
+    <string name="ru_lm_status_downloading">Загрузка: %1$d%% (%2$s / %3$s)</string>
+    <string name="ru_lm_status_validating">Импорт и активация модели…</string>
+    <string name="ru_lm_status_error">Ошибка: %1$s</string>
+
+    <string name="ru_lm_btn_download">Скачать (~%1$d МБ)</string>
+    <string name="ru_lm_btn_activate">Включить</string>
+    <string name="ru_lm_btn_cancel">Отмена</string>
+    <string name="ru_lm_btn_retry">Повторить</string>
+    <string name="ru_lm_btn_delete">Удалить</string>
+    <string name="ru_lm_btn_disable_custom">Отключить модель</string>
+
+    <string name="ru_lm_other_actions">Дополнительно</string>
+    <string name="ru_lm_import_from_file">Импортировать GGUF из файла</string>
+    <string name="ru_lm_all_models">Все модели трансформера</string>
+
+    <string name="ru_lm_lang_status_not_downloaded">Не загружена (нажмите для выбора)</string>
+    <string name="ru_lm_lang_status_downloading">Загрузка %1$s: %2$d%%</string>
+    <string name="ru_lm_lang_status_validating">Импорт модели…</string>
+    <string name="ru_lm_model_list_subtitle_none">Скачать Q8_0 (~38 МБ) или Q6_K (~30 МБ)</string>
+
+    <string name="ru_lm_error_network">Ошибка загрузки. Проверьте подключение к интернету.</string>
+    <string name="ru_lm_error_storage">Не удалось создать папку для моделей.</string>
+    <string name="ru_lm_error_invalid_gguf">Скачанный файл не является корректным GGUF-файлом.</string>
+    <string name="ru_lm_error_metadata">Не удалось прочитать метаданные GGUF-модели.</string>
+    <string name="ru_lm_error_unsupported">Метаданные модели несовместимы с этой версией.</string>
+    <string name="ru_lm_error_file_missing">Файл модели не найден на устройстве.</string>
+</resources>

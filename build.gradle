@@ -205,6 +205,9 @@ android {
         testApplicationId 'org.futo.inputmethod.latin.tests'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = false
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
     }
 
     bundle {
@@ -368,7 +371,7 @@ android {
     }
 
     aaptOptions {
-        noCompress 'dict'
+        noCompress 'dict', 'ttf'
     }
 
     packagingOptions {

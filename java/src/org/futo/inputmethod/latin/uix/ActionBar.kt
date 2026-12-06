@@ -128,6 +128,7 @@ import org.futo.inputmethod.latin.uix.settings.useDataStore
 import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
 import org.futo.inputmethod.latin.uix.theme.LocalCompatEmojiFamily
 import org.futo.inputmethod.latin.uix.theme.LocalCompatEmojiTypeface
+import org.futo.inputmethod.latin.uix.theme.LocalUseIosEmoji
 import org.futo.inputmethod.latin.uix.theme.ThemeOption
 import org.futo.inputmethod.latin.uix.theme.Typography
 import org.futo.inputmethod.latin.uix.theme.UixThemeWrapper
@@ -331,18 +332,24 @@ fun RowScope.SuggestionItem(words: SuggestedWords, idx: Int, isPrimary: Boolean,
 
     val compatTypeface = LocalCompatEmojiTypeface.current
     val compatFamily = LocalCompatEmojiFamily.current
-    val potentiallyCompatEmojiFont = remember(word, isEmoji) {
-        if(word != null && isEmoji && emojiNeedsCompat(word, compatTypeface)) {
+    val useIosEmoji = LocalUseIosEmoji.current
+    val potentiallyCompatEmojiFont = remember(word, isEmoji, compatTypeface, compatFamily, useIosEmoji) {
+        if(word != null && isEmoji && emojiNeedsCompat(word, compatTypeface, useIosEmoji)) {
             compatFamily
         } else {
             null
         }
     }
 
-    val textStyle = when(isAutocorrect) {
+    val baseStyle = when(isAutocorrect) {
         true -> suggestionStylePrimary
         false -> suggestionStyleAlternative
-    }.copy(color = color).withCustomFont(potentiallyCompatEmojiFont)
+    }.copy(color = color)
+    val textStyle = if (potentiallyCompatEmojiFont != null) {
+        baseStyle.copy(fontFamily = potentiallyCompatEmojiFont)
+    } else {
+        baseStyle.withCustomFont(null)
+    }
 
     Box(
         modifier = textButtonModifier

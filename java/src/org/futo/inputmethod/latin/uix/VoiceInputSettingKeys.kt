@@ -73,3 +73,18 @@ val ANIMATE_BUBBLE = SettingsKey(
     key = booleanPreferencesKey("animate_bubble"),
     default = true
 )
+
+val USE_GIGAAM_FOR_RUSSIAN = SettingsKey(
+    key = booleanPreferencesKey("use_gigaam_for_russian"),
+    default = true
+)
+
+val USE_GIGAAM_FOR_ENGLISH = SettingsKey(
+    key = booleanPreferencesKey("use_gigaam_for_english"),
+    default = false
+)
+
+val GIGAAM_VOICE_COMMANDS = SettingsKey(
+    key = booleanPreferencesKey("gigaam_voice_commands"),
+    default = true
+)

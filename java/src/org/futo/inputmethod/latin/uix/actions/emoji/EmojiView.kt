@@ -45,6 +45,7 @@ class EmojiView @JvmOverloads constructor(
     context: Context,
     rippleColor: Int,
     val emojiTypeface: Typeface?,
+    val useIosEmoji: Boolean = true,
     attrs: AttributeSet? = null,
 ) :
     View(context, attrs) {
@@ -87,7 +88,7 @@ class EmojiView @JvmOverloads constructor(
     }
 
     private val offscreenCanvasBitmap: Bitmap = with(textPaint.fontMetricsInt) {
-        val size = bottom - top
+        val size = (bottom - top).coerceIn(1, 512)
         createBitmap(size, size)
     }
 
@@ -147,7 +148,7 @@ class EmojiView @JvmOverloads constructor(
             if (emoji is Spanned) {
                 createStaticLayout(emoji, width).draw(this)
             } else {
-                textPaint.typeface = if(emojiNeedsCompat(emoji.toString(), emojiTypeface)) {
+                textPaint.typeface = if(emojiNeedsCompat(emoji.toString(), emojiTypeface, useIosEmoji)) {
                     emojiTypeface
                 } else {
                     null

@@ -388,3 +388,8 @@ val SHOW_EMOJI_SUGGESTIONS = SettingsKey(
     key = booleanPreferencesKey("suggestEmojis"),
     default = true
 )
+
+val USE_IOS_EMOJI = SettingsKey(
+    key = booleanPreferencesKey("useIosEmoji"),
+    default = true
+)

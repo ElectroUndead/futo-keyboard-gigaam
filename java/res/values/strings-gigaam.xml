@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gigaam_section_title">GigaAM v4 (Russian Offline)</string>
+    <string name="gigaam_use_for_russian_title">Use GigaAM v4 for Russian</string>
+    <string name="gigaam_use_for_russian_subtitle">High-accuracy offline Russian speech recognition via sherpa-onnx</string>
+    <string name="gigaam_use_for_english_title">Also use GigaAM v4 for English</string>
+    <string name="gigaam_use_for_english_subtitle">Use bilingual GigaAM v4 instead of built-in Whisper for English</string>
+    <string name="gigaam_voice_commands_title">Voice commands</string>
+    <string name="gigaam_voice_commands_subtitle">Say «новая строка» or «абзац» to insert a line break</string>
+    <string name="gigaam_model_card_title">GigaAM v4 Model (~247 MB)</string>
+    <string name="gigaam_model_status_not_downloaded">Not downloaded — required for offline Russian voice input</string>
+    <string name="gigaam_model_status_downloading">Downloading: %1$d%% (%2$s / %3$s)</string>
+    <string name="gigaam_model_status_loading">Loading model into memory…</string>
+    <string name="gigaam_model_status_ready">Downloaded and ready for offline dictation</string>
+    <string name="gigaam_model_status_error">Download error: %1$s</string>
+    <string name="gigaam_btn_download">Download (~247 MB)</string>
+    <string name="gigaam_btn_cancel">Cancel</string>
+    <string name="gigaam_btn_retry">Retry</string>
+    <string name="gigaam_btn_delete">Delete model</string>
+    <string name="gigaam_btn_settings">Settings</string>
+    <string name="gigaam_action_need_download">Download GigaAM v4 (~247 MB) for offline Russian voice input</string>
+    <string name="gigaam_lang_status_ready">GigaAM v4 (offline, ready)</string>
+    <string name="gigaam_lang_status_not_downloaded">GigaAM v4 (download required)</string>
+    <string name="typing_settings_use_ios_emoji">iOS Emoji</string>
+    <string name="typing_settings_use_ios_emoji_subtitle">Use Apple Color Emoji font in the emoji panel and suggestions</string>
+    <string name="language_settings_builtin_extended_ru">Built-in extended (1,541,848 words + 11,802 emojis)</string>
+    <string name="language_settings_builtin_extended_en">Built-in extended (279,960 words + 8,633 emojis)</string>
+    <string name="language_settings_builtin_extended_uk">Built-in extended (1,347,649 words + 11,977 emojis)</string>
+    <string name="language_settings_resource_dictionary_builtin_active">Active dictionary: %1$s.\n\nYou can import your own .dict file to override it or explore dictionaries online.</string>
+</resources>

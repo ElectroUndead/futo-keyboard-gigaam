@@ -51,6 +51,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -120,7 +121,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
     public boolean isForLocales(final List<Locale> locales) {
         if(locales.size() != mDictionaryGroups.size()) return false;
         for(int i=0; i<locales.size(); i++) {
-            if(locales.get(i) != mDictionaryGroups.get(i).mLocale) return false;
+            if(!Objects.equals(locales.get(i), mDictionaryGroups.get(i).mLocale)) return false;
         }
 
         return true;
@@ -129,7 +130,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
     //@Override
     public boolean isForLocale(final Locale locale) {
         for(int i=0; i<mDictionaryGroups.size(); i++) {
-            if(locale == mDictionaryGroups.get(i).mLocale) return true;
+            if(Objects.equals(locale, mDictionaryGroups.get(i).mLocale)) return true;
         }
 
         return false;
@@ -180,12 +181,20 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 new ConcurrentHashMap<>();
 
         public DictionaryGroup() {
-            this(null /* locale */, null /* mainDict */, null /* account */,
+            this(null /* locale */, null /* mainDict */, null /* emojiDict */, null /* account */,
                     Collections.<String, ExpandableBinaryDictionary>emptyMap() /* subDicts */);
         }
 
         public DictionaryGroup(@Nullable final Locale locale,
                 @Nullable final Dictionary mainDict,
+                @Nullable final String account,
+                final Map<String, ExpandableBinaryDictionary> subDicts) {
+            this(locale, mainDict, null /* emojiDict */, account, subDicts);
+        }
+
+        public DictionaryGroup(@Nullable final Locale locale,
+                @Nullable final Dictionary mainDict,
+                @Nullable final Dictionary emojiDict,
                 @Nullable final String account,
                 final Map<String, ExpandableBinaryDictionary> subDicts) {
             mLocale = locale;
@@ -196,7 +205,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 setSubDict(entry.getKey(), entry.getValue());
             }
 
-            mEmojiDict = new EmojiDictionary(locale);
+            mEmojiDict = (emojiDict != null) ? emojiDict : new EmojiDictionary(locale);
         }
 
         private void setSubDict(final String dictType, final ExpandableBinaryDictionary dict) {
@@ -351,7 +360,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
     static DictionaryGroup findDictionaryGroupWithLocale(final List<DictionaryGroup> dictionaryGroups,
             final Locale locale) {
         for(DictionaryGroup dictionaryGroup : dictionaryGroups) {
-            if(locale.equals(dictionaryGroup.mLocale)) return dictionaryGroup;
+            if(Objects.equals(locale, dictionaryGroup.mLocale)) return dictionaryGroup;
         }
         return null;
     }
@@ -407,6 +416,9 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
             if (group.hasDict(Dictionary.TYPE_MAIN, account)) {
                 dictTypeForLocale.add(Dictionary.TYPE_MAIN);
             }
+            if (group.hasDict(Dictionary.TYPE_EMOJI, account)) {
+                dictTypeForLocale.add(Dictionary.TYPE_EMOJI);
+            }
         }
 
         mTrieCorrespondingGroups = null;
@@ -427,6 +439,15 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 dictTypesToCleanupForLocale.remove(Dictionary.TYPE_MAIN);
             }
 
+            final Dictionary emojiDict;
+            if (forceReloadAllDictionaries || noExistingDictsForThisLocale
+                    || !dictionaryGroupForLocale.hasDict(Dictionary.TYPE_EMOJI, account)) {
+                emojiDict = (newLocale != null) ? new EmojiDictionary(context, newLocale) : null;
+            } else {
+                emojiDict = dictionaryGroupForLocale.getDict(Dictionary.TYPE_EMOJI);
+                dictTypesToCleanupForLocale.remove(Dictionary.TYPE_EMOJI);
+            }
+
             final Map<String, ExpandableBinaryDictionary> subDicts = new HashMap<>();
             for (final String subDictType : subDictTypesToUse) {
                 final ExpandableBinaryDictionary subDict;
@@ -444,7 +465,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                 subDicts.put(subDictType, subDict);
             }
             DictionaryGroup newDictionaryGroup =
-                    new DictionaryGroup(newLocale, mainDict, account, subDicts);
+                    new DictionaryGroup(newLocale, mainDict, emojiDict, account, subDicts);
 
             newDictionaryGroups.add(newDictionaryGroup);
         }
@@ -475,6 +496,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
                         existingDictionariesToCleanup.get(localeToCleanUp);
                 final DictionaryGroup dictionarySetToCleanup =
                         findDictionaryGroupWithLocale(oldDictionaryGroups, localeToCleanUp);
+                if (dictionarySetToCleanup == null) continue;
                 for (final String dictType : dictTypesToCleanUp) {
                     dictionarySetToCleanup.closeDict(dictType);
                 }
@@ -514,7 +536,7 @@ public class DictionaryFacilitatorImpl implements DictionaryFacilitator {
         final Dictionary mainDict =
                 DictionaryFactory.createMainDictionaryFromManager(context, locale);
         synchronized (mLock) {
-            if (locale.equals(dictionaryGroup.mLocale)) {
+            if (Objects.equals(locale, dictionaryGroup.mLocale)) {
                 dictionaryGroup.setMainDict(mainDict);
             } else {
                 // Dictionary facilitator has been reset for another locale.

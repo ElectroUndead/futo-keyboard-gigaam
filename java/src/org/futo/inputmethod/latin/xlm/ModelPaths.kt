@@ -86,6 +86,28 @@ object ModelPaths {
         "experiment_linear_208_209_210",
     )
 
+    fun getUnsupportedFeatures(details: ModelInfo): List<String> {
+        return details.features.filter {
+            !(supportedFeatures.contains(it) || it.startsWith("opt_") || it.startsWith("_"))
+        }
+    }
+
+    fun isGgufMagic(file: File): Boolean {
+        if (!file.isFile || file.length() < 4) return false
+        return try {
+            file.inputStream().use { input ->
+                val bytes = ByteArray(4)
+                input.read(bytes) == 4 &&
+                    bytes[0] == 'G'.code.toByte() &&
+                    bytes[1] == 'G'.code.toByte() &&
+                    bytes[2] == 'U'.code.toByte() &&
+                    bytes[3] == 'F'.code.toByte()
+            }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
     fun importModel(context: Context, uri: Uri): File {
         val modelDirectory = getModelDirectory(context)
 
@@ -183,6 +205,31 @@ object ModelPaths {
         context.setSetting(MODEL_OPTION_KEY, options)
 
         signalReloadModels()
+    }
+
+    suspend fun clearModelOption(context: Context, key: String) {
+        val options = context.getSetting(MODEL_OPTION_KEY)
+        val filtered = options.filter {
+            it.split(":", limit = 2)[0] != key
+        }.toSet()
+
+        if (filtered != options) {
+            context.setSetting(MODEL_OPTION_KEY, filtered)
+            signalReloadModels()
+        }
+    }
+
+    suspend fun clearModelOptionIfMatchesFile(context: Context, file: File) {
+        val modelName = file.nameWithoutExtension
+        val options = context.getSetting(MODEL_OPTION_KEY)
+        val filtered = options.filter {
+            it.split(":", limit = 2).getOrNull(1) != modelName
+        }.toSet()
+
+        if (filtered != options) {
+            context.setSetting(MODEL_OPTION_KEY, filtered)
+            signalReloadModels()
+        }
     }
 
     suspend fun getModelOptions(context: Context): Map<String, ModelInfoLoader> {

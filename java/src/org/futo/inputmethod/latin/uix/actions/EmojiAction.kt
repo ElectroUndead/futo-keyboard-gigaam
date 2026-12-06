@@ -112,12 +112,15 @@ import org.futo.inputmethod.latin.uix.LocalKeyboardScheme
 import org.futo.inputmethod.latin.uix.LocalManager
 import org.futo.inputmethod.latin.uix.PersistentActionState
 import org.futo.inputmethod.latin.uix.SettingsKey
+import org.futo.inputmethod.latin.uix.USE_IOS_EMOJI
 import org.futo.inputmethod.latin.uix.actions.emoji.EmojiItem
 import org.futo.inputmethod.latin.uix.actions.emoji.EmojiView
 import org.futo.inputmethod.latin.uix.settings.useDataStore
 import org.futo.inputmethod.latin.uix.settings.useDataStoreValue
+import org.futo.inputmethod.latin.uix.theme.EmojiTypefaceCompat
 import org.futo.inputmethod.latin.uix.theme.LocalCompatEmojiFamily
 import org.futo.inputmethod.latin.uix.theme.LocalCompatEmojiTypeface
+import org.futo.inputmethod.latin.uix.theme.LocalUseIosEmoji
 import org.futo.inputmethod.latin.uix.theme.Typography
 import org.futo.inputmethod.latin.uix.theme.emojiNeedsCompat
 import org.futo.inputmethod.latin.uix.theme.emojiShouldShow
@@ -131,11 +134,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 private val CompatEmojiVersions = setOf("9.0", "10.0", "12.0", "12.1", "13.0", "13.1", "14.0", "15.0", "15.1", "16.0", "17.0")
-val Context.compatEmojiTypeface: Typeface? get() = try {
-    Typeface.createFromAsset(assets, "fonts/NotoColorEmoji_api24.ttf")
-} catch(e: Exception) {
-    null
-}
+val Context.compatEmojiTypeface: Typeface? get() =
+    EmojiTypefaceCompat.getDrawTypeface(this, DataStoreHelper.getSetting(USE_IOS_EMOJI))
 
 private fun levenshteinDistance(lhs: CharSequence, rhs: CharSequence): Int {
     val lhsLen = lhs.length
@@ -237,6 +237,7 @@ class EmojiGridAdapter(
     private val contentColor: Color,
     private val rippleColor: Color,
     private val emojiTypeface: Typeface?,
+    private val useIosEmoji: Boolean,
     var wideCellWidth: Float
 ) : ListAdapter<EmojiViewItem, RecyclerView.ViewHolder>(EmojiViewItemDiffCallback) {
 
@@ -244,9 +245,10 @@ class EmojiGridAdapter(
         context: Context,
         rippleColor: Int,
         emojiTypeface: Typeface?,
+        useIosEmoji: Boolean,
         width: Int,
         height: Int
-    ) : RecyclerView.ViewHolder(EmojiView(context, rippleColor, emojiTypeface)) {
+    ) : RecyclerView.ViewHolder(EmojiView(context, rippleColor, emojiTypeface, useIosEmoji)) {
         private val emojiView: EmojiView = (itemView as EmojiView).apply {
             layoutParams = ViewGroup.LayoutParams(width, height)
             isClickable = true
@@ -296,7 +298,7 @@ class EmojiGridAdapter(
     @UiThread
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         return when (viewType) {
-            VIEW_EMOJI -> EmojiViewHolder(parent.context, width = emojiCellWidth, height = emojiCellWidth, rippleColor = rippleColor.toArgb(), emojiTypeface = emojiTypeface)
+            VIEW_EMOJI -> EmojiViewHolder(parent.context, width = emojiCellWidth, height = emojiCellWidth, rippleColor = rippleColor.toArgb(), emojiTypeface = emojiTypeface, useIosEmoji = useIosEmoji)
             VIEW_CATEGORY -> CategoryViewHolder(LayoutInflater.from(parent.context).inflate(R.layout.emoji_category, parent, false))
             else -> throw RuntimeException("Unknown viewType $viewType")
         }
@@ -388,8 +390,9 @@ fun Emojis(
 
     var wideEmojiWidth by remember { mutableIntStateOf(100) }
     val emojiTypeface = LocalCompatEmojiTypeface.current
+    val useIosEmoji = LocalUseIosEmoji.current
     val rippleColor = LocalKeyboardScheme.current.keyboardContainerPressed
-    val emojiAdapter = remember {
+    val emojiAdapter = remember(emojiTypeface, useIosEmoji, color, rippleColor) {
         EmojiGridAdapter(
             onClick = onClick,
             onSelectSkinTone = {
@@ -400,11 +403,12 @@ fun Emojis(
             contentColor = color,
             wideCellWidth = wideEmojiWidth / 100.0f,
             emojiTypeface = emojiTypeface,
+            useIosEmoji = useIosEmoji,
             rippleColor = rippleColor
         )
     }
 
-    LaunchedEffect(emojis) {
+    LaunchedEffect(emojis, emojiAdapter) {
         emojiAdapter.submitList(emojis)
     }
 
@@ -460,6 +464,10 @@ fun Emojis(
                 }
             },
             update = {
+                if (it.adapter !== emojiAdapter) {
+                    it.adapter = emojiAdapter
+                    emojiAdapter.submitList(emojis)
+                }
                 if (viewWidth > 0) {
                     val spanCount = (viewWidth / emojiWidth)
                     val wideSpanCount = (spanCount / 2 + 1).coerceAtLeast(2)
@@ -539,8 +547,8 @@ fun Emojis(
         ) {
             activePopup?.let { popupInfo ->
                 val compatFamily = LocalCompatEmojiFamily.current
-                val familyToUse = remember(compatFamily, popupInfo.emoji.emoji) {
-                    if(emojiNeedsCompat(popupInfo.emoji.emoji, emojiTypeface)) {
+                val familyToUse = remember(compatFamily, emojiTypeface, useIosEmoji, popupInfo.emoji.emoji) {
+                    if(emojiNeedsCompat(popupInfo.emoji.emoji, emojiTypeface, useIosEmoji)) {
                         compatFamily
                     } else {
                         null
@@ -785,7 +793,8 @@ fun EmojiGrid(
 
     val skinTone = useDataStoreValue(LastUsedSkinTone)
     val emojiTypeface = LocalCompatEmojiTypeface.current
-    val categorizedEmojis = remember(skinTone) {
+    val useIosEmoji = LocalUseIosEmoji.current
+    val categorizedEmojis = remember(skinTone, emojiTypeface, useIosEmoji) {
         var prevCategory = ""
 
         buildList {
@@ -795,7 +804,7 @@ fun EmojiGrid(
                     add(CategoryItem(emoji.category))
                 }
 
-                add(EmojiItemItem(transformEmojiForLastUsedSkinTone(skinTone, emoji, emojiMap, emojiTypeface)))
+                add(EmojiItemItem(transformEmojiForLastUsedSkinTone(skinTone, emoji, emojiMap, emojiTypeface, useIosEmoji)))
             }
         }
     }
@@ -875,7 +884,8 @@ fun transformEmojiForLastUsedSkinTone(
     skinTone: String,
     item: EmojiItem,
     emojiMap: Map<String, EmojiItem>,
-    emojiTypeface: Typeface?
+    emojiTypeface: Typeface?,
+    useIosEmoji: Boolean = true
 ): EmojiItem {
     // default skin tone
     if(skinTone.isEmpty()) return item
@@ -889,7 +899,7 @@ fun transformEmojiForLastUsedSkinTone(
     if(toned == item.emoji) return item
 
     // if it's not renderable, skip
-    if(!emojiShouldShow(toned, emojiTypeface)) return item
+    if(!emojiShouldShow(toned, emojiTypeface, useIosEmoji)) return item
 
     return EmojiItem(
         toned,
@@ -1036,7 +1046,8 @@ class PersistentEmojiState : PersistentActionState {
             val supplementalEmoteText = context.resources.openRawResource(R.raw.supplemental_emotes)
                 .bufferedReader().readText()
 
-            val compatTypeface = context.compatEmojiTypeface
+            val useIosEmoji = DataStoreHelper.getSetting(USE_IOS_EMOJI)
+            val compatTypeface = EmojiTypefaceCompat.getDrawTypeface(context, useIosEmoji)
 
             withContext(Dispatchers.Default) {
                 val emojiData = Json.parseToJsonElement(text).jsonArray.toList()
@@ -1059,7 +1070,7 @@ class PersistentEmojiState : PersistentActionState {
 
                     val supported = when {
                         category == "ASCII" -> true
-                        else -> emojiShouldShow(emoji, compatTypeface)
+                        else -> emojiShouldShow(emoji, compatTypeface, useIosEmoji)
                     }
 
                     if(!supported) {

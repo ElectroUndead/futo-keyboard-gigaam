@@ -144,4 +144,15 @@ public final class ReadOnlyBinaryDictionary extends Dictionary {
 
         return mBinaryDictionary.getITrie(letters, allowBadWords);
     }
+
+    public ArrayList<String> getShortcutTargets(final String word) {
+        if (isValidDictionary() && mLock.readLock().tryLock()) {
+            try {
+                return mBinaryDictionary.getShortcutTargets(word);
+            } finally {
+                mLock.readLock().unlock();
+            }
+        }
+        return new ArrayList<>();
+    }
 }

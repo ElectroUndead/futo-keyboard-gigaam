@@ -51,6 +51,7 @@ object BundleHelper {
     private var cache = SplitLocationCache(0, mutableMapOf())
 
     /** Note: resources must be at least 100 bytes */
+    @Synchronized
     fun obtainSplitAssetFileDescriptor(context: Context, name: String, locale: Locale): AssetFileAddress? {
         if(cache.identity != System.identityHashCode(context.applicationContext)) {
             cache = SplitLocationCache(System.identityHashCode(context.applicationContext), mutableMapOf())
@@ -73,7 +74,7 @@ object BundleHelper {
 
                     // Top priority: locales that match
                     filesToTry.addAll(splits.filter {
-                        it.key == "config." + locale.language.lowercase() || it.key == "config." + locale.toLanguageTag().lowercase()
+                        it.key == "config." + locale.language.lowercase(Locale.ROOT) || it.key == "config." + locale.toLanguageTag().lowercase(Locale.ROOT)
                     }.map { it.value })
 
                     // Then try main app

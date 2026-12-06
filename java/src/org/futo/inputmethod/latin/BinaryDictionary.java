@@ -223,6 +223,8 @@ public final class BinaryDictionary extends Dictionary {
     private static native boolean migrateNative(long dict, String dictFilePath,
             long newFormatVersion);
     private static native long getITrieHandleNative(long dict, String letters, boolean allowBadWords);
+    private static native void getShortcutTargetsNative(long dict, int[] word,
+            ArrayList<int[]> outShortcutTargets);
 
     // TODO: Move native dict into session
     private void loadDictionary(final String path, final long startOffset,
@@ -447,6 +449,25 @@ public final class BinaryDictionary extends Dictionary {
                 outFlags[FORMAT_WORD_PROPERTY_IS_BEGINNING_OF_SENTENCE_INDEX], outProbabilityInfo,
                 outNgramPrevWordsArray, outNgramPrevWordIsBeginningOfSentenceArray,
                 outNgramTargets, outNgramProbabilityInfo);
+    }
+
+    public ArrayList<String> getShortcutTargets(final String word) {
+        final ArrayList<String> result = new ArrayList<>();
+        if (!isValidDictionary() || TextUtils.isEmpty(word)) {
+            return result;
+        }
+        final int[] codePoints = StringUtils.toCodePointArray(word);
+        if (codePoints.length == 0 || codePoints.length > DICTIONARY_MAX_WORD_LENGTH) {
+            return result;
+        }
+        final ArrayList<int[]> outShortcutTargets = new ArrayList<>();
+        getShortcutTargetsNative(mNativeDict, codePoints, outShortcutTargets);
+        for (final int[] targetCodePoints : outShortcutTargets) {
+            if (targetCodePoints != null && targetCodePoints.length > 0) {
+                result.add(new String(targetCodePoints, 0, targetCodePoints.length));
+            }
+        }
+        return result;
     }
 
     public static class GetNextWordPropertyResult {

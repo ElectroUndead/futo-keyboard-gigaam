@@ -9,6 +9,7 @@ import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.ModelDeleteCon
 import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.ModelListScreen
 import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.ModelScreenNav
 import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.PrivateModelExportConfirmation
+import org.futo.inputmethod.latin.uix.settings.pages.modelmanager.RussianTransformerScreen
 import org.futo.inputmethod.latin.uix.urlDecode
 import java.io.File
 
@@ -16,6 +17,7 @@ fun NavGraphBuilder.addModelManagerNavigation(
     navController: NavHostController
 ) {
     composable("models") { ModelListScreen(navController) }
+    composable("ruTransformerModel") { RussianTransformerScreen(navController) }
     composable("finetune/{modelPath}") {
         val path = it.arguments!!.getString("modelPath")!!.urlDecode()
         FinetuneModelScreen(

@@ -1,14 +1,41 @@
 package org.futo.inputmethod.latin
 
+import android.content.Context
 import org.futo.inputmethod.latin.common.ComposedData
 import org.futo.inputmethod.latin.settings.SettingsValuesForSuggestion
 import org.futo.inputmethod.latin.uix.DataStoreHelper
 import org.futo.inputmethod.latin.uix.SHOW_EMOJI_SUGGESTIONS
 import org.futo.inputmethod.latin.uix.actions.PersistentEmojiState
+import org.futo.inputmethod.latin.utils.Dictionaries
 import java.util.ArrayList
 import java.util.Locale
 
-class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
+class EmojiDictionary(
+    context: Context?,
+    locale: Locale
+) : Dictionary(TYPE_EMOJI, locale) {
+    constructor(locale: Locale) : this(null, locale)
+
+    private val binaryEmojiDict: ReadOnlyBinaryDictionary? = context?.let { ctx ->
+        Dictionaries.getDictionaryIfExists(ctx, locale, Dictionaries.DictionaryKind.EmojiDictionary)?.let { afa ->
+            val dict = ReadOnlyBinaryDictionary(
+                afa.mFilename,
+                afa.mOffset,
+                afa.mLength,
+                false,
+                locale,
+                TYPE_EMOJI
+            )
+            if (dict.isValidDictionary) {
+                android.util.Log.i("EmojiDictionary", "Loaded emoji dictionary for locale=$locale size=${afa.mLength}")
+                dict
+            } else {
+                dict.close()
+                null
+            }
+        }
+    }
+
     override fun getNextValidCodePoints(composedData: ComposedData?): ArrayList<Int?>? {
         return arrayListOf()
     }
@@ -17,6 +44,14 @@ class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
     private fun isWordValidForShortcut(word: String) =
         word.length > 2 || word.all { it.isUpperCase() }
 
+    private fun isLikelyEmoji(candidate: String): Boolean {
+        if (candidate.isEmpty()) return false
+        for (ch in candidate) {
+            if (ch in 'a'..'z' || ch in 'A'..'Z' || ch == ':') return false
+        }
+        return true
+    }
+
     fun lookupEmoji(
         typedWord: String,
         ngramContext: NgramContext?,
@@ -24,25 +59,34 @@ class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
     ): ArrayList<SuggestedWords.SuggestedWordInfo?>? {
         if(DataStoreHelper.getSetting(SHOW_EMOJI_SUGGESTIONS) == false) return arrayListOf()
 
-        var emoji: String? = null
-        if(!typedWord.isEmpty()) {
-            if(isWordValidForShortcut((typedWord)))
-                emoji = PersistentEmojiState.getShortcut(mLocale, typedWord.lowercase(mLocale))
-        } else if((ngramContext?.prevWordCount ?: 0) > 0 && isBatchMode == false) {
-            val prevWord = ngramContext?.getNthPrevWord(1)?.toString() ?: ""
-            if(!prevWord.isEmpty()) {
-                if(isWordValidForShortcut(prevWord))
-                    emoji = PersistentEmojiState.getShortcut(mLocale, prevWord.lowercase(mLocale))
+        val queryWord = when {
+            typedWord.isNotEmpty() && isWordValidForShortcut(typedWord) -> typedWord
+            typedWord.isEmpty() && (ngramContext?.prevWordCount ?: 0) > 0 && isBatchMode == false -> {
+                val prevWord = ngramContext?.getNthPrevWord(1)?.toString() ?: ""
+                if (prevWord.isNotEmpty() && isWordValidForShortcut(prevWord)) prevWord else null
+            }
+            else -> null
+        } ?: return arrayListOf()
+
+        val lowered = queryWord.lowercase(mLocale)
+        val candidates = LinkedHashSet<String>()
+
+        PersistentEmojiState.getShortcut(mLocale, lowered)?.let { candidates.add(it) }
+        binaryEmojiDict?.getShortcutTargets(lowered)?.forEach { target ->
+            if (isLikelyEmoji(target)) {
+                candidates.add(target)
             }
         }
 
-        if(emoji != null) {
-            emoji = PersistentEmojiState.transformEmojiToLastSkinTone(emoji)
-        }
+        if (candidates.isEmpty()) return arrayListOf()
 
-        return if(emoji != null) {
-            val score = Suggest.SUPPRESS_SUGGEST_THRESHOLD + 1
-            arrayListOf(
+        val results = ArrayList<SuggestedWords.SuggestedWordInfo?>(minOf(candidates.size, 6))
+        var rank = 0
+        for (rawEmoji in candidates) {
+            if (rank >= 6) break
+            val emoji = PersistentEmojiState.transformEmojiToLastSkinTone(rawEmoji)
+            val score = Suggest.SUPPRESS_SUGGEST_THRESHOLD + 100 - rank
+            results.add(
                 SuggestedWords.SuggestedWordInfo(
                     emoji,
                     "",
@@ -53,9 +97,9 @@ class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
                     SuggestedWords.SuggestedWordInfo.NOT_A_CONFIDENCE
                 )
             )
-        } else {
-            arrayListOf()
+            rank++
         }
+        return results
     }
 
     override fun getSuggestions(
@@ -75,5 +119,9 @@ class EmojiDictionary(locale: Locale) : Dictionary(TYPE_EMOJI, locale) {
 
     override fun isInDictionary(word: String?): Boolean {
         return false
+    }
+
+    override fun close() {
+        binaryEmojiDict?.close()
     }
 }

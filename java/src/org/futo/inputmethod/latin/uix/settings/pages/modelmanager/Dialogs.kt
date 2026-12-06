@@ -21,6 +21,7 @@ import java.io.File
 @Preview
 @Composable
 fun ModelDeleteConfirmScreen(path: File = File("/example"), navController: NavHostController = rememberNavController()) {
+    val context = LocalContext.current
     AlertDialog(
         icon = {
             Icon(Icons.Filled.Warning, contentDescription = "Error")
@@ -37,10 +38,10 @@ fun ModelDeleteConfirmScreen(path: File = File("/example"), navController: NavHo
         confirmButton = {
             TextButton(
                 onClick = {
-                    path.delete()
                     runBlocking {
-                        ModelPaths.signalReloadModels()
+                        ModelPaths.clearModelOptionIfMatchesFile(context, path)
                     }
+                    path.delete()
                     navController.navigateUp()
                     navController.navigateUp()
                 }

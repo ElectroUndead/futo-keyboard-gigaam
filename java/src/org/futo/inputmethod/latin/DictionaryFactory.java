@@ -53,9 +53,13 @@ public final class DictionaryFactory {
 
         ReadOnlyBinaryDictionary customDict =
                 ResourceHelper.INSTANCE.tryOpeningCustomMainDictionaryForLocale(context, locale);
-        if(customDict != null) {
+        if (customDict != null && customDict.isValidDictionary()) {
+            Log.i(TAG, "Loaded custom main dictionary for locale=" + locale);
             dictList.add(customDict);
         } else {
+            if (customDict != null) {
+                customDict.close();
+            }
             final ArrayList<AssetFileAddress> assetFileList =
                     BinaryDictionaryGetter.getDictionaryFiles(locale, context, true, true);
             if (null != assetFileList) {
@@ -64,6 +68,7 @@ public final class DictionaryFactory {
                             new ReadOnlyBinaryDictionary(f.mFilename, f.mOffset, f.mLength,
                                     false /* useFullEditDistance */, locale, Dictionary.TYPE_MAIN);
                     if (readOnlyBinaryDictionary.isValidDictionary()) {
+                        Log.i(TAG, "Loaded main dictionary for locale=" + locale + " size=" + f.mLength);
                         dictList.add(readOnlyBinaryDictionary);
                     } else {
                         readOnlyBinaryDictionary.close();

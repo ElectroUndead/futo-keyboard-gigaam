@@ -14,8 +14,13 @@ import java.util.Locale
 object Dictionaries {
     enum class DictionaryKind(val candidateNameGenerator: (Locale) -> List<String>) {
         BinaryDictionary({ listOf(
-            "main_" + it.toString().lowercase(),
-            "main_" + it.language.lowercase())
+            "main_" + it.toString().lowercase(Locale.ROOT),
+            "main_" + it.language.lowercase(Locale.ROOT)).distinct()
+        }),
+
+        EmojiDictionary({ listOf(
+            "emoji_" + it.toString().lowercase(Locale.ROOT),
+            "emoji_" + it.language.lowercase(Locale.ROOT)).distinct()
         }),
 
         Mozc({
@@ -23,7 +28,7 @@ object Dictionaries {
         }),
 
         Any({ locale ->
-            DictionaryKind.entries.filter { it != Any }.flatMap { it.candidateNameGenerator(locale) }
+            DictionaryKind.entries.filter { it != Any && it != EmojiDictionary }.flatMap { it.candidateNameGenerator(locale) }
         })
     }
 
@@ -33,6 +38,21 @@ object Dictionaries {
         return kind.candidateNameGenerator(locale).firstNotNullOfOrNull {
             BundleHelper.obtainSplitAssetFileDescriptor(context, it, locale)
         }
+    }
+
+    fun getBuiltInDictionarySummary(context: Context, locale: Locale?): String? {
+        if (locale == null) return null
+        if (getDictionaryIfExists(context, locale, DictionaryKind.Any) == null) return null
+
+        val hasEmojiDict = getDictionaryIfExists(context, locale, DictionaryKind.EmojiDictionary) != null
+        if (hasEmojiDict) {
+            when (locale.language.lowercase(Locale.ROOT)) {
+                "ru" -> return context.getString(R.string.language_settings_builtin_extended_ru)
+                "en" -> return context.getString(R.string.language_settings_builtin_extended_en)
+                "uk" -> return context.getString(R.string.language_settings_builtin_extended_uk)
+            }
+        }
+        return context.getString(R.string.language_settings_resource_builtin_dictionary_name)
     }
 
     fun getFallbackDictionary(context: Context): AssetFileAddress? {
