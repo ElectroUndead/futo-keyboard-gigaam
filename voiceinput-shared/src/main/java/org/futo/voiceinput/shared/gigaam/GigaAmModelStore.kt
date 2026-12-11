@@ -1,7 +1,14 @@
 package org.futo.voiceinput.shared.gigaam
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
@@ -19,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -41,6 +49,10 @@ object GigaAmModelStore {
     private const val TAG = "GigaAmModelStore"
 
     const val MODEL_NAME = "sherpa-onnx-nemo-transducer-punct-giga-am-v4-ru-en-2026-11-28"
+    const val SHARED_ROOT_FOLDER_NAME = "GigaAM"
+    const val SHARED_ROOT_DISPLAY_PATH = "/sdcard/GigaAM"
+    private const val PREFS_NAME = "gigaam_shared_storage"
+    private const val PREF_KEY_SHARED_STORAGE = "pref_gigaam_shared_storage"
     private const val MODEL_BASE_URL =
         "https://huggingface.co/Dmitriy-yiu/$MODEL_NAME/resolve/c31066d47cb52bca492b1f770c087fe95cdbe913/"
 
@@ -72,13 +84,77 @@ object GigaAmModelStore {
     @Volatile
     private var recognizer: OfflineRecognizer? = null
 
-    fun modelDir(context: Context): File {
+    fun isSharedStorageEnabled(context: Context): Boolean {
+        return context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(PREF_KEY_SHARED_STORAGE, false)
+    }
+
+    fun setSharedStorageEnabled(context: Context, enabled: Boolean) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(PREF_KEY_SHARED_STORAGE, enabled)
+            .apply()
+    }
+
+    fun hasSharedStorageAccess(context: Context): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                Environment.isExternalStorageManager()
+            } catch (_: Throwable) {
+                false
+            }
+        } else {
+            try {
+                context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                    PackageManager.PERMISSION_GRANTED &&
+                    context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                    PackageManager.PERMISSION_GRANTED
+            } catch (_: Throwable) {
+                false
+            }
+        }
+    }
+
+    fun sharedRootDir(): File? {
+        return try {
+            if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {
+                return null
+            }
+            val ext = Environment.getExternalStorageDirectory() ?: return null
+            File(ext, SHARED_ROOT_FOLDER_NAME)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun sharedModelDir(): File? {
+        val root = sharedRootDir() ?: return null
+        return File(root, MODEL_NAME)
+    }
+
+    fun privateModelDir(context: Context): File {
         return File(context.applicationContext.filesDir, "gigaam4/$MODEL_NAME")
     }
 
-    fun isModelDownloaded(context: Context): Boolean {
-        val dir = modelDir(context)
-        if (!dir.isDirectory) return false
+    fun isSharedStorageActive(context: Context): Boolean {
+        return isSharedStorageEnabled(context) && hasSharedStorageAccess(context) && sharedRootDir() != null
+    }
+
+    fun buildManageAllFilesIntent(context: Context): Intent {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:${context.packageName}")
+            )
+        } else {
+            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+        }
+    }
+
+    private fun isDirComplete(dir: File?): Boolean {
+        if (dir == null || !dir.isDirectory) return false
         for (i in MODEL_FILES.indices) {
             val file = File(dir, MODEL_FILES[i])
             if (!file.isFile || file.length() != MODEL_SIZES[i]) {
@@ -86,6 +162,106 @@ object GigaAmModelStore {
             }
         }
         return true
+    }
+
+    fun modelDir(context: Context): File {
+        val priv = privateModelDir(context)
+        if (isSharedStorageActive(context)) {
+            val shared = sharedModelDir()
+            if (shared != null) {
+                if (isDirComplete(shared)) return shared
+                if (isDirComplete(priv)) return priv
+                return shared
+            }
+        }
+        return priv
+    }
+
+    fun downloadTargetDir(context: Context): File {
+        if (isSharedStorageActive(context)) {
+            val shared = sharedModelDir()
+            if (shared != null) return shared
+        }
+        return privateModelDir(context)
+    }
+
+    fun isModelDownloaded(context: Context): Boolean {
+        return isDirComplete(modelDir(context))
+    }
+
+    fun syncSharedStorage(context: Context) {
+        val appCtx = context.applicationContext
+        if (!isSharedStorageActive(appCtx)) {
+            refreshState(appCtx)
+            return
+        }
+        appScope.launch(workerDispatcher) {
+            val shared = sharedModelDir() ?: return@launch
+            val priv = privateModelDir(appCtx)
+            if (shared.absolutePath == priv.absolutePath) {
+                refreshState(appCtx)
+                return@launch
+            }
+            if (isDirComplete(shared)) {
+                if (priv.exists()) {
+                    releaseRecognizerInternal()
+                    priv.deleteRecursively()
+                    File(appCtx.filesDir, "gigaam4").takeIf { it.isDirectory && it.list().isNullOrEmpty() }?.delete()
+                    Log.i(TAG, "Removed duplicate private GigaAM v4; using shared $shared")
+                }
+            } else if (isDirComplete(priv)) {
+                if ((shared.exists() || shared.mkdirs()) && copyDirAtomically(priv, shared)) {
+                    releaseRecognizerInternal()
+                    priv.deleteRecursively()
+                    File(appCtx.filesDir, "gigaam4").takeIf { it.isDirectory && it.list().isNullOrEmpty() }?.delete()
+                    Log.i(TAG, "Migrated GigaAM v4 to shared $shared")
+                }
+            }
+            refreshState(appCtx)
+        }
+    }
+
+    private fun copyDirAtomically(srcDir: File, dstDir: File): Boolean {
+        for (i in MODEL_FILES.indices) {
+            val name = MODEL_FILES[i]
+            val expected = MODEL_SIZES[i]
+            val src = File(srcDir, name)
+            val dst = File(dstDir, name)
+            if (!src.isFile || src.length() != expected) return false
+            if (dst.isFile && dst.length() == expected) continue
+            val part = File(dstDir, "$name.futo.part")
+            try {
+                FileInputStream(src).use { input ->
+                    FileOutputStream(part).use { output ->
+                        val buf = ByteArray(65536)
+                        var copied = 0L
+                        while (true) {
+                            val r = input.read(buf)
+                            if (r == -1) break
+                            output.write(buf, 0, r)
+                            copied += r
+                        }
+                        if (copied != expected) {
+                            part.delete()
+                            return false
+                        }
+                    }
+                }
+                if (dst.exists() && dst.length() != expected) {
+                    dst.delete()
+                }
+                if (!part.renameTo(dst)) {
+                    val ok = dst.isFile && dst.length() == expected
+                    part.delete()
+                    if (!ok) return false
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Failed migrating $name to shared folder", t)
+                part.delete()
+                return false
+            }
+        }
+        return isDirComplete(dstDir)
     }
 
     fun refreshState(context: Context) {
@@ -124,10 +300,12 @@ object GigaAmModelStore {
             downloadJob?.cancel()
             downloadJob = null
         }
-        val dir = modelDir(context)
-        if (dir.isDirectory) {
-            MODEL_FILES.forEach { name ->
-                File(dir, "$name.part").delete()
+        for (dir in listOfNotNull(downloadTargetDir(context), privateModelDir(context))) {
+            if (dir.isDirectory) {
+                MODEL_FILES.forEach { name ->
+                    File(dir, "$name.part").delete()
+                    File(dir, "$name.futo.part").delete()
+                }
             }
         }
         _state.value = if (isModelDownloaded(context)) {
@@ -142,9 +320,16 @@ object GigaAmModelStore {
         cancelDownload(appCtx)
         appScope.launch(workerDispatcher) {
             releaseRecognizerInternal()
-            val dir = modelDir(appCtx)
-            if (dir.exists()) {
-                dir.deleteRecursively()
+            val priv = privateModelDir(appCtx)
+            if (priv.exists()) {
+                priv.deleteRecursively()
+            }
+            if (isSharedStorageActive(appCtx)) {
+                val shared = sharedModelDir()
+                if (shared != null && shared.exists()) {
+                    shared.deleteRecursively()
+                }
+                sharedRootDir()?.takeIf { it.isDirectory && it.list().isNullOrEmpty() }?.delete()
             }
             _state.value = GigaAmModelState.NotDownloaded
         }
@@ -215,7 +400,7 @@ object GigaAmModelStore {
     }
 
     private suspend fun runDownload(context: Context, gen: Int) {
-        val dir = modelDir(context)
+        val dir = downloadTargetDir(context)
         if (!dir.exists() && !dir.mkdirs()) {
             if (downloadGeneration.get() == gen) {
                 _state.value = GigaAmModelState.Error("Cannot create model directory")
@@ -311,7 +496,7 @@ object GigaAmModelStore {
             }
 
             val conn = connection ?: return false
-            val partial = File(target.parentFile, "${target.name}.part")
+            val partial = File(target.parentFile, "${target.name}.futo.part")
             var lastEmitAt = 0L
             BufferedInputStream(conn.inputStream, 65536).use { input ->
                 FileOutputStream(partial).use { output ->
@@ -341,10 +526,13 @@ object GigaAmModelStore {
                     }
                 }
             }
-            if (target.exists()) {
+            if (target.exists() && target.length() != expectedBytes) {
                 target.delete()
             }
-            return partial.renameTo(target)
+            if (partial.renameTo(target)) return true
+            val ok = target.isFile && (expectedBytes <= 0L || target.length() == expectedBytes)
+            partial.delete()
+            return ok
         } catch (t: Throwable) {
             Log.w(TAG, "Error downloading $urlString", t)
             return false

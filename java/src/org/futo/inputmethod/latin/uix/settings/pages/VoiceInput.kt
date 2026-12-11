@@ -11,15 +11,32 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.futo.inputmethod.latin.R
@@ -53,9 +70,47 @@ private val visibilityCheckNotSystemVoiceInput = @Composable {
 @Composable
 fun GigaAmModelSettingsCard() {
     val context = LocalContext.current
-    LaunchedEffect(Unit) {
-        GigaAmModelStore.refreshState(context)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var sharedEnabled by remember { mutableStateOf(GigaAmModelStore.isSharedStorageEnabled(context)) }
+    var sharedAccess by remember { mutableStateOf(GigaAmModelStore.hasSharedStorageAccess(context)) }
+
+    val legacyPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        sharedAccess = GigaAmModelStore.hasSharedStorageAccess(context)
+        if (sharedEnabled && sharedAccess) {
+            GigaAmModelStore.syncSharedStorage(context)
+        } else {
+            GigaAmModelStore.refreshState(context)
+        }
     }
+
+    LaunchedEffect(Unit) {
+        sharedEnabled = GigaAmModelStore.isSharedStorageEnabled(context)
+        sharedAccess = GigaAmModelStore.hasSharedStorageAccess(context)
+        if (sharedEnabled && sharedAccess) {
+            GigaAmModelStore.syncSharedStorage(context)
+        } else {
+            GigaAmModelStore.refreshState(context)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                sharedEnabled = GigaAmModelStore.isSharedStorageEnabled(context)
+                sharedAccess = GigaAmModelStore.hasSharedStorageAccess(context)
+                if (sharedEnabled && sharedAccess) {
+                    GigaAmModelStore.syncSharedStorage(context)
+                } else {
+                    GigaAmModelStore.refreshState(context)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val modelState by GigaAmModelStore.state.collectAsState()
 
     Surface(
@@ -149,6 +204,75 @@ fun GigaAmModelSettingsCard() {
                         }
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.16f))
+            Spacer(modifier = Modifier.height(10.dp))
+
+            val sharedActive = sharedEnabled && sharedAccess
+            val sharedSummary = when {
+                sharedActive -> stringResource(R.string.gigaam_shared_storage_summary_active)
+                sharedEnabled -> stringResource(R.string.gigaam_shared_storage_summary_perm)
+                else -> stringResource(R.string.gigaam_shared_storage_summary_off)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = stringResource(R.string.gigaam_shared_storage_title),
+                        style = Typography.Body.Medium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = sharedSummary,
+                        style = Typography.SmallMl,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                    )
+                }
+                Switch(
+                    checked = sharedActive,
+                    onCheckedChange = { checked ->
+                        if (!checked) {
+                            GigaAmModelStore.setSharedStorageEnabled(context, false)
+                            sharedEnabled = false
+                            GigaAmModelStore.refreshState(context)
+                        } else {
+                            GigaAmModelStore.setSharedStorageEnabled(context, true)
+                            sharedEnabled = true
+                            sharedAccess = GigaAmModelStore.hasSharedStorageAccess(context)
+                            if (sharedAccess) {
+                                GigaAmModelStore.syncSharedStorage(context)
+                            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                try {
+                                    context.startActivity(
+                                        GigaAmModelStore.buildManageAllFilesIntent(context)
+                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                } catch (_: Throwable) {
+                                    try {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        )
+                                    } catch (_: Throwable) {
+                                    }
+                                }
+                            } else {
+                                legacyPermLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.READ_EXTERNAL_STORAGE,
+                                        Manifest.permission.WRITE_EXTERNAL_STORAGE
+                                    )
+                                )
+                            }
+                        }
+                    }
+                )
             }
         }
     }

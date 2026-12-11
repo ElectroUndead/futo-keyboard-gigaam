@@ -17,6 +17,10 @@
     <string name="gigaam_btn_cancel">Отмена</string>
     <string name="gigaam_btn_retry">Повторить</string>
     <string name="gigaam_btn_delete">Удалить модель</string>
+    <string name="gigaam_shared_storage_title">Общая папка моделей</string>
+    <string name="gigaam_shared_storage_summary_off">Одна копия GigaAM для Gboard, FUTO и Whisperian в /sdcard/GigaAM/</string>
+    <string name="gigaam_shared_storage_summary_active">Активно: /sdcard/GigaAM/ (общая для Gboard, FUTO и Whisperian)</string>
+    <string name="gigaam_shared_storage_summary_perm">Нужен доступ ко всем файлам. Нажмите, чтобы выдать разрешение.</string>
     <string name="gigaam_btn_settings">Настройки</string>
     <string name="gigaam_action_need_download">Скачайте модель GigaAM v4 (~247 МБ) для офлайн-ввода на русском</string>
     <string name="gigaam_lang_status_ready">GigaAM v4 (офлайн, готова)</string>

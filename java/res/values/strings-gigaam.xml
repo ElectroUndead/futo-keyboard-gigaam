@@ -17,6 +17,10 @@
     <string name="gigaam_btn_cancel">Cancel</string>
     <string name="gigaam_btn_retry">Retry</string>
     <string name="gigaam_btn_delete">Delete model</string>
+    <string name="gigaam_shared_storage_title">Shared model folder</string>
+    <string name="gigaam_shared_storage_summary_off">Use one GigaAM copy across Gboard, FUTO and Whisperian in /sdcard/GigaAM/</string>
+    <string name="gigaam_shared_storage_summary_active">Active: /sdcard/GigaAM/ (shared with Gboard and Whisperian)</string>
+    <string name="gigaam_shared_storage_summary_perm">All files access required. Tap to grant permission.</string>
     <string name="gigaam_btn_settings">Settings</string>
     <string name="gigaam_action_need_download">Download GigaAM v4 (~247 MB) for offline Russian voice input</string>
     <string name="gigaam_lang_status_ready">GigaAM v4 (offline, ready)</string>
