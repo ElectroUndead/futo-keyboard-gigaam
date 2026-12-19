@@ -19,11 +19,15 @@ import java.io.FileOutputStream
 
 val BASE_MODEL_RESOURCE = R.raw.ml4_q6_k
 val BASE_MODEL_NAME = "ml4_q6_k"
+val BASE_RU_MODEL_RESOURCE = R.raw.ru_keyboard_q8_0
+val BASE_RU_MODEL_NAME = "ru_keyboard_Q8_0"
 val DEPRECATED_MODEL_NAME = "ml4_1_f16_meta_fixed"
+private const val BUNDLED_RU_DEFAULT_PREFS = "futo_bundled_models"
+private const val KEY_BUNDLED_RU_DEFAULT_APPLIED = "ru_q8_0_default_applied_v1"
 
 val MODEL_OPTION_KEY = SettingsKey(
     stringSetPreferencesKey("lmModelsByLanguage"),
-    setOf("en:$BASE_MODEL_NAME")
+    setOf("en:$BASE_MODEL_NAME", "ru:$BASE_RU_MODEL_NAME")
 )
 
 @Keep
@@ -234,6 +238,7 @@ object ModelPaths {
 
     suspend fun getModelOptions(context: Context): Map<String, ModelInfoLoader> {
         ensureDefaultModelExists(context)
+        ensureDefaultRussianModelSelectedOnce(context)
         val modelDirectory = getModelDirectory(context)
         val options = context.getSetting(MODEL_OPTION_KEY)
 
@@ -279,20 +284,56 @@ object ModelPaths {
 
         val tgtFile = File(directory, "$BASE_MODEL_NAME.gguf")
         if(!tgtFile.isFile) {
-            context.resources.openRawResource(BASE_MODEL_RESOURCE).use { inputStream ->
-                FileOutputStream(tgtFile).use { outputStream ->
-                    var read = 0
-                    val bytes = ByteArray(1024)
-                    while (inputStream.read(bytes).also { read = it } != -1) {
+            extractRawModel(context, BASE_MODEL_RESOURCE, tgtFile)
+        }
+
+        val ruTgtFile = File(directory, "$BASE_RU_MODEL_NAME.gguf")
+        if(!ruTgtFile.isFile) {
+            extractRawModel(context, BASE_RU_MODEL_RESOURCE, ruTgtFile)
+        }
+    }
+
+    private fun extractRawModel(context: Context, resourceId: Int, target: File) {
+        val tempFile = File(target.parentFile, "${target.name}.tmp")
+        try {
+            context.resources.openRawResource(resourceId).use { inputStream ->
+                FileOutputStream(tempFile).use { outputStream ->
+                    val bytes = ByteArray(65536)
+                    while (true) {
+                        val read = inputStream.read(bytes)
+                        if (read == -1) break
                         outputStream.write(bytes, 0, read)
                     }
                 }
             }
+            if (target.exists()) target.delete()
+            if (!tempFile.renameTo(target)) {
+                tempFile.copyTo(target, overwrite = true)
+                tempFile.delete()
+            }
+        } catch (t: Throwable) {
+            tempFile.delete()
+            throw t
         }
     }
 
+    private suspend fun ensureDefaultRussianModelSelectedOnce(context: Context) {
+        val prefs = context.getSharedPreferences(BUNDLED_RU_DEFAULT_PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_BUNDLED_RU_DEFAULT_APPLIED, false)) return
+
+        val ruFile = File(getModelDirectory(context), "$BASE_RU_MODEL_NAME.gguf")
+        if (!ruFile.isFile) return
+
+        val options = context.getSetting(MODEL_OPTION_KEY)
+        val hasRuOption = options.any { it.split(":", limit = 2)[0] == "ru" }
+        if (!hasRuOption) {
+            updateModelOption(context, "ru", ruFile)
+        }
+        prefs.edit().putBoolean(KEY_BUNDLED_RU_DEFAULT_APPLIED, true).apply()
+    }
+
     fun shouldFileBeIncludedInExport(file: File): Boolean {
-        if(file.name == "$BASE_MODEL_NAME.gguf") {
+        if(file.name == "$BASE_MODEL_NAME.gguf" || file.name == "$BASE_RU_MODEL_NAME.gguf") {
             val loader = ModelInfoLoader(file, file.nameWithoutExtension)
             val info = loader.loadDetails()
             if(info == null) return false

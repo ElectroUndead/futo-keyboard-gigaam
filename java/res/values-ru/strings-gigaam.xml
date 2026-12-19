@@ -27,8 +27,8 @@
     <string name="gigaam_lang_status_not_downloaded">GigaAM v4 (требуется загрузка)</string>
     <string name="typing_settings_use_ios_emoji">Эмодзи в стиле iOS</string>
     <string name="typing_settings_use_ios_emoji_subtitle">Использовать шрифт Apple Color Emoji на панели эмодзи и в подсказках</string>
-    <string name="language_settings_builtin_extended_ru">Встроенный расширенный (1 541 848 слов + 11 802 эмодзи)</string>
-    <string name="language_settings_builtin_extended_en">Встроенный расширенный (279 960 слов + 8 633 эмодзи)</string>
+    <string name="language_settings_builtin_extended_ru">Yandex Max (1 708 452 слова, триграммы + 11 802 эмодзи)</string>
+    <string name="language_settings_builtin_extended_en">Gboard Max (177 795 слов, квадрограммы + 8 633 эмодзи)</string>
     <string name="language_settings_builtin_extended_uk">Встроенный расширенный (1 347 649 слов + 11 977 эмодзи)</string>
     <string name="language_settings_resource_dictionary_builtin_active">Активный словарь: %1$s — уже активен и работает.\n\nИмпорт своего .dict-файла нужен только если хотите заменить его своим (также можно найти другие словари онлайн).</string>
 </resources>

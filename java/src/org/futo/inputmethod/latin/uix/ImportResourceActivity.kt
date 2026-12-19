@@ -998,7 +998,8 @@ object MissingDictionaryHelper {
             locale,
             FileKind.Dictionary
         ) != null
-        val hasBuiltInDict = Dictionaries.getDictionaryIfExists(context, locale, Dictionaries.DictionaryKind.Any) != null
+        val hasBuiltInDict = Dictionaries.hasBuiltInV4Dictionary(context, locale)
+                || Dictionaries.getDictionaryIfExists(context, locale, Dictionaries.DictionaryKind.Any) != null
 
         // These languages have an automatic prompt to download the right file on keyboard.futo.tech
         val langsWithDownloadableDictionaries = setOf(

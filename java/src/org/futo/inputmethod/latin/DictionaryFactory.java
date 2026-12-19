@@ -60,8 +60,26 @@ public final class DictionaryFactory {
             if (customDict != null) {
                 customDict.close();
             }
-            final ArrayList<AssetFileAddress> assetFileList =
-                    BinaryDictionaryGetter.getDictionaryFiles(locale, context, true, true);
+            boolean loadedBuiltInV4 = false;
+            final File builtInV4Dir = Dictionaries.INSTANCE.getBuiltInV4DictionaryDir(context, locale);
+            if (builtInV4Dir != null) {
+                final ReadOnlyBinaryDictionary v4Dict = new ReadOnlyBinaryDictionary(
+                        builtInV4Dir.getAbsolutePath(), 0L, 0L,
+                        false /* useFullEditDistance */, locale, Dictionary.TYPE_MAIN);
+                if (v4Dict.isValidDictionary()) {
+                    Log.i(TAG, "Loaded built-in v4 main dictionary for locale=" + locale
+                            + " dir=" + builtInV4Dir.getAbsolutePath());
+                    dictList.add(v4Dict);
+                    loadedBuiltInV4 = true;
+                } else {
+                    Log.e(TAG, "Failed to open built-in v4 main dictionary for locale=" + locale
+                            + " dir=" + builtInV4Dir.getAbsolutePath());
+                    v4Dict.close();
+                }
+            }
+            final ArrayList<AssetFileAddress> assetFileList = loadedBuiltInV4
+                    ? null
+                    : BinaryDictionaryGetter.getDictionaryFiles(locale, context, true, true);
             if (null != assetFileList) {
                 for (final AssetFileAddress f : assetFileList) {
                     final ReadOnlyBinaryDictionary readOnlyBinaryDictionary =
